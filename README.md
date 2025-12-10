@@ -1,17 +1,35 @@
 # P2P File Sharing
 
-Central tracking server keeps a list of active peers. Peers can request the server to connect each other
+To run the server - 
+g++ -o server main.cpp
+./server
 
-Once connected, peers have option to send and recieve files. 
+To run the client - 
+g++ -o client Client.cpp -lssl -lcrypto
+./client <username>
 
-Need peers to listen and send messages. Listening should listen to requests for connections and responds with yes or no.
-Sending messages should include asking for a connection, sending a file, disconnecting.
+To faciliate LAN transfer. If you're just testing on one computer, you don't need to do this.
+The computer running the server must open port 4000 and 3490 to TCP communication. 
+Depending on OS, these steps look differently. An LLM is a great resource to guide you through this process.
+These are the steps I had to run for WSL. 
 
-Alice requests server to connect her to Bob
-Server asks Bob if he wants to connect to Alice
-If yes,
-    open up socket between Bob and Alice
-If no,
-    tell Alice that Bob said no
+# Get your WSL IP address first
+wsl hostname -I
 
-Connection request is being sent to the requestor instead of requested
+# Forward port 3490 (server) from Windows to WSL
+netsh interface portproxy add v4tov4 listenport=3490 listenaddress=0.0.0.0 connectport=3490 connectaddress=[WSL_IP]
+
+# Forward port 4000 (peer connections)
+netsh interface portproxy add v4tov4 listenport=4000 listenaddress=0.0.0.0 connectport=4000 connectaddress=[WSL_IP]
+
+# View your port forwarding rules
+netsh interface portproxy show all
+
+# To delete later if needed:
+# netsh interface portproxy delete v4tov4 listenport=3490 listenaddress=0.0.0.0
+
+# Allow port 3490
+New-NetFirewallRule -DisplayName "WSL Server Port 3490" -Direction Inbound -LocalPort 3490 -Protocol TCP -Action Allow
+
+# Allow port 4000
+New-NetFirewallRule -DisplayName "WSL Peer Port 4000" -Direction Inbound -LocalPort 4000 -Protocol TCP -Action Allow

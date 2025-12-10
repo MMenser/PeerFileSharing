@@ -206,7 +206,10 @@ private:
                   get_in_addr((struct sockaddr *)&their_addr),
                   s, sizeof s);
         cout << "server: got connection from " << s << " on fd=" << new_fd << endl;
-
+        string actualIP = string(s);
+        if (string(s) == "127.0.0.1") {
+            actualIP = "192.168.1.133";
+        }
         // Add to poll array
         if (nfds < MAX_CLIENTS) {
             fds[nfds].fd = new_fd;
@@ -216,7 +219,7 @@ private:
             // Initialize client info
             clients[new_fd] = {
                 .username = "",
-                .ip = string(s),
+                .ip = actualIP,
                 .buffer = "",
                 .authenticated = false
             };

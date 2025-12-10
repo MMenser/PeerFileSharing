@@ -147,7 +147,6 @@ public:
             SSL_free(ssl);
             return nullptr;
         }
-        // Optionally inspect client cert:
         X509 *peer_cert = SSL_get_peer_certificate(ssl);
         if (peer_cert)
         {
