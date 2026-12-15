@@ -1,0 +1,16 @@
+[package]
+name = "peer_file_sharing"
+version = "0.1.0"
+edition = "2024"
+
+# Each [[bin]] is one executable. Later, add a second one for client.rs.
+[[bin]]
+name = "main"
+path = "main.rs"
+
+[[bin]]
+name = "client"
+path = "client.rs"
+
+[dependencies]
+# None yet. The server only needs the standard library.
