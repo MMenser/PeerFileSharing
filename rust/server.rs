@@ -1,4 +1,4 @@
-use std::io;
+use std::io::Write;
 use std::net::{TcpListener, TcpStream, SocketAddr};
 use crate::client::Client;
 
@@ -18,9 +18,10 @@ impl Server {
         }
     }
 
-    pub fn handle_client(&self, stream: TcpStream) {
+    pub fn handle_client(&self, mut stream: TcpStream) {
         let socket: SocketAddr = stream.peer_addr().unwrap();
         println!("New connection from {socket}");
+        stream.write_all(format!("{socket}").as_bytes()).expect("Failed to write socket info to stream.");
     }
 
     pub fn run(&mut self) {
