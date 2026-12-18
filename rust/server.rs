@@ -1,51 +1,56 @@
-use std::io::Write;
+use std::io::{BufReader, BufRead, Write};
 use std::net::{TcpListener, TcpStream, SocketAddr};
-use crate::client::Client;
-
+use std::thread;
+use std::sync::{Arc, Mutex};
 
 pub struct Server {
-    list: Vec<Client>,
+    list: Arc<Mutex<Vec<SocketAddr>>>,
 }
 
 impl Server {
     pub fn new() -> Self {
-        Server { list: Vec::new() }
+        Server { list: Arc::new(Mutex::new(Vec::new())) }
     }
 
-    pub fn print_list(&self) {
-        for client in &self.list { // without the & here, the for loop would try to take ownership of the vector
-            println!("{} - {}", client.get_username(), client.get_ip());
-        }
-    }
-
-    pub fn handle_client(&self, mut stream: TcpStream) {
+    pub fn handle_client(mut stream: TcpStream, list: Arc<Mutex<Vec<SocketAddr>>>) {
         let socket: SocketAddr = stream.peer_addr().unwrap();
         println!("New connection from {socket}");
-        stream.write_all(format!("{socket}").as_bytes()).expect("Failed to write socket info to stream.");
+        list.lock().expect("Failed to acquire 'list' lock.").push(socket);
+
+        writeln!(stream, "{socket}").expect("Failed to write socket information to client.");
+        let mut reader = BufReader::new(&stream);
+        let mut command = String::new();
+
+        while reader.read_line(&mut command).unwrap_or(0) > 0 && command.trim() != "exit" {
+            match command.trim() {
+                "list" => {
+                    for socket in list.lock().unwrap().iter() {
+                        println!("{socket}");
+                    }
+                }
+                _ => {
+                    println!("From client: {command}");
+                }
+            }
+            command.clear();
+        }
+
     }
 
     pub fn run(&mut self) {
         println!("The server has started. Accepting new strings from the input buffer.");
-        let mut command = String::new();
-
         let listener = TcpListener::bind("0.0.0.0:6969").expect("Failed to create server.");
 
         for stream in listener.incoming() {
-            self.handle_client(stream.expect("Could not handle client connection."));
+            let list_clone = Arc::clone(&self.list);
+            thread::spawn (move || {
+                Server::handle_client(stream.expect("Could not handle client connection."), list_clone);
+            });
         }
-
-
-        // while command.trim() != "exit" {
-        //     command.clear();
-        //     io::stdin().read_line(&mut command).expect("Failed to read line");
-        //     let parts: Vec<&str> = command.split_whitespace().collect();
-
-        //     if parts.len() > 0 && parts[0] == "/username" {
-        //         self.list.push(Client::new(parts[1].to_string(), 1));
-        //         self.print_list();
-        //     }
-
-        //     println!("Recieved: {command}")
-        // }
     }
+}
+
+fn main() {
+    let mut server = Server::new();
+    server.run();
 }
