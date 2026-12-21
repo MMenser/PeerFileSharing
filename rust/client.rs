@@ -1,7 +1,7 @@
 use std::net::Shutdown::Both;
 use std::net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream};
-use std::fs;
-use std::io::{BufReader, BufRead, Write, stdin};
+use std::fs::{File, metadata, create_dir, remove_dir_all};
+use std::io::{BufRead, BufReader, Read, Write, stdin};
 use std::thread;
 use std::fmt;
 use std::sync::{Arc, Mutex};
@@ -22,8 +22,6 @@ impl Client {
         let _  = reader.read_line(&mut socket_address);
         let addr: SocketAddrV4 = socket_address.trim().parse().expect("Server didn't send IPv4 with port.");
 
-        fs::remove_dir_all("files").expect("Failed to remove files from /files.");
-        fs::create_dir("files").expect("Couldn't create file folder.");
         Client {server_stream, peer_stream: Arc::new(Mutex::new(None)), username: "mason".to_string(), ip_address: *addr.ip(), port: addr.port() }
     }
 
@@ -48,11 +46,28 @@ impl Client {
                         listener_server_stream_cpy.shutdown(Both).expect("Couldn't shutdown server stream.");
                         *peer_stream_cpy.lock().unwrap() = Some(stream);
                         Client::read_from_peer(reader_copy);
-
                     }
 
                 });
                 let _ = writeln!(&self.server_stream, "{} {peer_port}", input.trim()); 
+            }
+            else if words.len() > 0 && words.as_slice()[0] == "upload" && let Some(stream) = &*self.peer_stream.lock().unwrap() {
+                let path = words.as_slice()[1];
+                let mut file = File::open(path).expect("Failed to open file.");
+                let metadata = file.metadata().expect("Failed to get metadata about the file.");
+                let mut file_size = metadata.len();
+                let _ = writeln!(&*stream, "file {path} {file_size}");
+
+                let mut chunk: [u8; 8192] = [0; 8192];
+
+                while file_size != 0 {
+                    let chunk_size_usize = file.read(&mut chunk).expect("Failed to read chunk from file.");
+                    let chunk_size:u64 = chunk_size_usize.try_into().expect("Failed to convert chunk usize into u64.");
+                    println!("Writing {chunk_size} bytes...");
+                    (&*stream).write_all(&chunk[..chunk_size_usize]).expect("Failed to write to the peer."); // Only send the bytes that were just read
+                    file_size -= chunk_size;
+                }
+                println!("File finished uploading to peer!");
             }
             else {
                 if let Some(stream) = &*self.peer_stream.lock().unwrap() {  // Write to peer if connected, otherwise write to server
@@ -73,7 +88,31 @@ impl Client {
         let mut command = String::new();
 
         while reader.read_line(&mut command).unwrap_or(0) > 0 {
-            print!("From peer: {command}");
+            let words: Vec<&str> = command.split_whitespace().collect();
+            match words.as_slice() {
+                ["file", path, size] => {
+                    let mut size: u64 = size.parse().expect("Couldn't parse file size into integer.");
+                    println!("Recieving {path} of size {size} from peer.");
+
+                    let mut path_segments: Vec<&str> = path.split("\\").collect();
+                    let file_name = path_segments.pop().expect("Could not pop file name.");
+                    let path = format!("downloads/{}", file_name.to_string());
+
+                    let mut created_file = File::create(path).expect("Couldn't create new file.");
+                    while size != 0 {
+                        let mut file_chunk: [u8; 1] = [0];
+                        let chunk_size_usize = reader.read(&mut file_chunk).unwrap();
+                        let chunk_size:u64 = chunk_size_usize.try_into().expect("Couldn't convert chunk size to u64.");
+                        created_file.write_all(&file_chunk).expect("Failed to write bytes into file.");
+                        size -= chunk_size;
+                    }
+                    println!("File finished transferring.");
+                }
+                _ => {
+                    print!("From peer: {command}");
+                }
+            }
+            
             command.clear();
         }
         println!("Peer stream has closed.");
