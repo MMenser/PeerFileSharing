@@ -110,24 +110,9 @@ impl Server {
         server_data.requests.lock().unwrap().retain(|key, (requested, _)| *key != id && *requested != id);
     }
 
-    // fn create_peer_connection(requester: &ClientEntry, requested: &ClientEntry) {
-    //     println!("Entered peer connection.");
-    //     let requester_addr = requester.socket;
-
-    //     let mut reader = BufReader::new(&requested.stream);
-    //     let mut peer_response = String::new();
-
-    //     let _ = writeln!(&requested.stream, "Incoming request from {requester_addr}");
-    //     while reader.read_line(&mut peer_response).unwrap_or(0) > 0 {
-    //         match peer_response {
-                
-    //         }
-    //     }
-    // }
-
     pub fn run(&mut self) {
         println!("The server has started. Accepting new strings from the input buffer.");
-        let listener = TcpListener::bind("0.0.0.0:6969").expect("Failed to create server.");
+        let listener = TcpListener::bind("0.0.0.0:6767").expect("Failed to create server.");
 
         for stream in listener.incoming() {
             let shared_data_clone = Arc::clone(&self.shared_data);

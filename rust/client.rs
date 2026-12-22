@@ -1,10 +1,11 @@
 use std::net::Shutdown::Both;
 use std::net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream};
-use std::fs::{File, metadata, create_dir, remove_dir_all};
+use std::fs::{File};
 use std::io::{BufRead, BufReader, Read, Write, stdin};
 use std::thread;
 use std::fmt;
 use std::sync::{Arc, Mutex};
+use std::env;
 
 pub struct Client {
     server_stream: TcpStream,
@@ -15,8 +16,9 @@ pub struct Client {
 }
 
 impl Client {
-    pub fn new() -> Self {
-        let server_stream = TcpStream::connect("127.0.0.1:6969").expect("Couldn't connect to the server.");
+    pub fn new(server_ip: String) -> Self {
+        println!("Connecting to {server_ip}");
+        let server_stream = TcpStream::connect(server_ip).expect("Couldn't connect to the server.");
         let mut reader = BufReader::new(&server_stream);
         let mut socket_address = String::new();
         let _  = reader.read_line(&mut socket_address);
@@ -165,7 +167,16 @@ impl fmt::Display for Client {
 }
 
 fn main() {
-    let client = Client::new();
+    let args: Vec<String> = env::args().collect();
+    let server_ip: String;
+    if args.len() > 1 { // args[0] is the program's path
+        server_ip = args[1].to_string();
+    }
+    else {
+        server_ip = "127.0.0.1:6767".to_string();
+    }
+
+    let client = Client::new(server_ip);
     let ip = client.get_ip();
     let port = client.get_port();
     println!("IP: {ip}\nPort: {port}");
