@@ -17,7 +17,7 @@ pub struct Client {
 
 impl Client {
     pub fn new(server_ip: String) -> Self {
-        println!("Connecting to {server_ip}");
+        println!("Connecting to server at {server_ip}");
         let server_stream = TcpStream::connect(server_ip).expect("Couldn't connect to the server.");
         let mut reader = BufReader::new(&server_stream);
         let mut socket_address = String::new();
@@ -130,8 +130,8 @@ impl Client {
                 let words: Vec<&str> = command.split_whitespace().collect();
                 match words.as_slice() {
                     ["peer", ip, port] => {
-                        println!("Entered accept loop.");
                         let peer_address = format!("{ip}:{port}");
+                        println!("Attempting to connect to {peer_address}.");
                         let peer_stream = TcpStream::connect(peer_address).expect("Couldn't connect to the server.");
                         let reader_copy = peer_stream.try_clone().expect("Couldn't clone peer stream.");
                         *cloned_peer_stream.lock().unwrap() = Some(peer_stream);
