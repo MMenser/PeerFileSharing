@@ -36,7 +36,7 @@ impl Client {
         let mut input = String::new();
         while stdin().read_line(&mut input).expect("Failed to read line") > 0 {
             let words: Vec<&str> = input.split_whitespace().collect();
-            if words.len() > 0 && words.as_slice()[0] == "connect" {
+            if !words.is_empty() && words.as_slice()[0] == "connect" {
                 let peer_listener = TcpListener::bind("0.0.0.0:0").unwrap();
                 let peer_stream_cpy = Arc::clone(&self.peer_stream);
                 let peer_port = peer_listener.local_addr().expect("Couldn't create peer listener.").port();
@@ -53,7 +53,7 @@ impl Client {
                 });
                 let _ = writeln!(&self.server_stream, "{} {peer_port}", input.trim()); 
             }
-            else if words.len() > 0 && words.as_slice()[0] == "upload" && let Some(stream) = &*self.peer_stream.lock().unwrap() {
+            else if !words.is_empty() && words.as_slice()[0] == "upload" && let Some(stream) = &*self.peer_stream.lock().unwrap() {
                 let path = words.as_slice()[1];
                 let mut file = File::open(path).expect("Failed to open file.");
                 let metadata = file.metadata().expect("Failed to get metadata about the file.");
@@ -98,7 +98,7 @@ impl Client {
 
                     let mut path_segments: Vec<&str> = path.split("\\").collect();
                     let file_name = path_segments.pop().expect("Could not pop file name.");
-                    let path = format!("downloads/{}", file_name.to_string());
+                    let path = format!("downloads/{}", file_name);
 
                     let mut created_file = File::create(path).expect("Couldn't create new file.");
                     while size != 0 {
@@ -168,13 +168,12 @@ impl fmt::Display for Client {
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    let server_ip: String;
-    if args.len() > 1 { // args[0] is the program's path
-        server_ip = args[1].to_string();
+    let server_ip: String = if args.len() > 1 {
+        args[1].to_string()
     }
     else {
-        server_ip = "127.0.0.1:6767".to_string();
-    }
+        "127.0.0.1:6767".to_string()
+    };
 
     let client = Client::new(server_ip);
     let ip = client.get_ip();

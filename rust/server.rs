@@ -19,6 +19,12 @@ pub struct Server {
     shared_data: Arc<Shared>,
 }
 
+impl Default for Server {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Server {
     pub fn new() -> Self {
         let list = Mutex::new(HashMap::new());
