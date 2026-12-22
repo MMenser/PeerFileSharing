@@ -57,7 +57,7 @@ impl Server {
                     }
                 }
                 ["connect", name, port] => {
-                    println!("Connection request to {name}");
+                    println!("Connection request to {name} on port {port}");
                     let port = port.parse::<u16>().unwrap();
                     match name.parse::<u16>() {
                         Ok(peer_id) => {
@@ -79,13 +79,17 @@ impl Server {
                 }
                 ["accept", name] => {
                     match name.parse::<u16>() {
-                        Ok(peer_id) => { // accept request from peer_id
+                        Ok(requester_id) => { // accept request from peer_id
                             let client_list = server_data.list.lock().unwrap();
                             let requests = server_data.requests.lock().unwrap();
-                            if let Some(&(target, port)) = requests.get(&peer_id) && target == id { // requestor exists AND has sent a request to this stream
-                                let peer_ip = &client_list.get(&target).unwrap().socket.ip();
-                                writeln!(&client_list.get(&peer_id).unwrap().stream, "Connection accepted by {id}").expect("Unable to send confirmation to requestor.");
-                                writeln!(&stream, "peer {peer_ip} {port}").expect("Unable to send port information to target peer.");
+                            
+                            if let Some(&(target, port)) = requests.get(&requester_id) && target == id { // requestor exists AND has sent a request to this stream
+                                let mut requester_ip = client_list.get(&requester_id).unwrap().socket.ip();
+                                if requester_ip.is_loopback() { // if the requester is on the same computer as the server, need to change the IP from loopback to server_ip
+                                    requester_ip = stream.local_addr().expect("couldnt").ip();
+                                }
+                                writeln!(&client_list.get(&requester_id).unwrap().stream, "Connection accepted by {id}").expect("Unable to send confirmation to requestor.");
+                                writeln!(&stream, "peer {requester_ip} {port}").expect("Unable to send port information to target peer.");
                                 break;
                             }
                             else {
